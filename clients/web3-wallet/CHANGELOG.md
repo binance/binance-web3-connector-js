@@ -1,5 +1,12 @@
 # Changelog
 
+## 13.2.6 - 2026-12-08
+
+### Changed (2)
+
+- Update `@binance-web3/common` library to version `1.1.10`.
+- Resolve security vulnerabilities.
+
 ## 13.2.5 - 2026-12-04
 
 ### Changed (2)
