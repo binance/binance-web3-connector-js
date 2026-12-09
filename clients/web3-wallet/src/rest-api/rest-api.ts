@@ -54,6 +54,7 @@ import type {
     BuildLpAddTransactionRequest,
     BuildLpRemoveTransactionRequest,
     CalculateLpAddPairedAmountsRequest,
+    GetClaimSignRequestsRequest,
 } from './modules/defi-transaction-api';
 import type {
     GetCandlesRequest,
@@ -138,6 +139,7 @@ import type {
     BuildLpAddTransactionResponse,
     BuildLpRemoveTransactionResponse,
     CalculateLpAddPairedAmountsResponse,
+    GetClaimSignRequestsResponse,
 } from './types';
 import type {
     GetCandlesResponse,
@@ -561,7 +563,7 @@ export class RestAPI {
     }
 
     /**
-     * Build the unsigned claim calldata for one of four claim types — see `DefiClaimType` for which companion fields each type requires **and which protocol constraints apply** (e.g. `REWARD_PROTOCOL` is not supported for LP protocols; PancakeSwap V3 farming uses `LP_FEE`, not `REWARD_INVESTMENT`). Returns an ordered `dataList` (typically `[CLAIM]`).
+     * Build the unsigned claim calldata for one of four claim types — see `DefiClaimType` for which companion fields each type requires **and which protocol constraints apply** (e.g. `REWARD_PROTOCOL` supports PancakeSwap V4 Infinity farming but not other LP protocols; PancakeSwap V3 farming uses `REWARD_INVESTMENT` with `nftId`). Returns an ordered `dataList` (typically `[CLAIM]`).
      **`binanceChainId` resolution rules**:
      * - Normally resolved from `investmentId`; the call always executes on that chain.
      * - For claim types other than `REWARD_PROTOCOL`, any client-supplied `binanceChainId` is
@@ -570,7 +572,8 @@ export class RestAPI {
      * - **Exception**: `REWARD_PROTOCOL` with no `investmentId` — the client MUST pass
      * `binanceChainId` (it is the only chain signal).
      *
-     * `tokenAddressList` optionally narrows the claim scope. Set `simulate=true` to also receive `preview`.
+     * `tokenAddressList` is reserved for future use and is ignored when building the claim. Omit it. If you do send it, send the same value to `/claim/sign-requests` and `/claim` — it is bound into the sign ticket. Set `simulate=true` to also receive `preview`.
+     **Two-step claims**: some claims require the claim address to sign a server-issued message before the unsigned transaction can be built. Currently this applies to Lista DAO emission rewards (`claimType=REWARD_PROTOCOL`, `defiProtocolId=helio`, `binanceChainId=56`). Call `POST /api/v1/defi/transaction/claim/sign-requests` with the same claim fields; if it returns a non-empty `signRequests` array, sign each `payload` and pass the results in `signatures` in the same order. An empty array means no signature is needed. Tickets expire about 10 minutes after issue; see the Integration Flow for a signing example.
      *
      * @summary Build DeFi Claim Transaction
      * @param {BuildDeFiClaimTransactionRequest} requestParameters Request parameters.
@@ -696,6 +699,30 @@ export class RestAPI {
         requestParameters: CalculateLpAddPairedAmountsRequest
     ): Promise<RestApiResponse<CalculateLpAddPairedAmountsResponse>> {
         return this.defiTransactionApi.calculateLpAddPairedAmounts(requestParameters);
+    }
+
+    /**
+     * Some claims require the wallet address to sign a message before `/claim` can build the transaction. This endpoint returns the message(s) to sign.
+     * Call it **before** `/claim` with the same claim fields, then use the returned `signRequests`:
+     * - Empty array: no signature is needed — call `/claim` directly.
+     * - Non-empty: sign each `payload`, then pass the results to `/claim` in `signatures`, in the
+     * same order and count.
+     *
+     * `signType` selects the signature scheme: `EIP191` → `personal_sign`; `EIP712` → `eth_signTypedData_v4` over the full typed-data JSON string. The signature must come from the claim `address`. Currently only `EIP191` requests are issued; `EIP712` is reserved for future protocols but already supported.
+     * Currently this applies to Lista DAO emission rewards on BNB Smart Chain (`claimType=REWARD_PROTOCOL`, `defiProtocolId=helio`, `binanceChainId=56`). All other claims return an empty array.
+     * Do not modify `payload` or `ticket`. A ticket expires about 10 minutes after issue (server-configurable); if it expires before you call `/claim`, call this endpoint again for a fresh sign request. A malformed signature, or one not produced by the claim `address`, returns `40453`; missing / expired signatures, or ones that do not match the sign request, return `40489`. See the Integration Flow for a signing example. This endpoint only returns messages to sign — it builds no transaction.
+     *
+     * @summary Get Claim Sign Requests
+     * @param {GetClaimSignRequestsRequest} requestParameters Request parameters.
+     *
+     * @returns {Promise<RestApiResponse<GetClaimSignRequestsResponse>>}
+     * @throws {RequiredError | ConnectorClientError | UnauthorizedError | ForbiddenError | TooManyRequestsError | RateLimitBanError | ServerError | NotFoundError | NetworkError | BadRequestError}
+     * @see {@link https://web3.binance.com/en/dev-docs/catalog/web3-wallet/api/rest-api/defi-transaction#get-claim-sign-requests Binance API Documentation}
+     */
+    getClaimSignRequests(
+        requestParameters: GetClaimSignRequestsRequest
+    ): Promise<RestApiResponse<GetClaimSignRequestsResponse>> {
+        return this.defiTransactionApi.getClaimSignRequests(requestParameters);
     }
 
     /**

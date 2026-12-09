@@ -199,7 +199,6 @@ describe('DefiDataApi', () => {
                 recvWindow: 5000,
                 nonce: 'unique-nonce-string',
                 binanceChainIds: ['null'],
-                forceRefresh: true,
             };
 
             mockResponse = JSONParse(

@@ -15,7 +15,11 @@ import { jest, expect, beforeEach, describe, it } from '@jest/globals';
 import { JSONParse, JSONStringify } from 'json-with-bigint';
 import { ConfigurationRestAPI, type RestApiResponse } from '@binance/common';
 
-import { DefiTransactionApi, BuildDeFiClaimTransactionClaimTypeEnum } from '../../../src/rest-api';
+import {
+    DefiTransactionApi,
+    BuildDeFiClaimTransactionClaimTypeEnum,
+    GetClaimSignRequestsClaimTypeEnum,
+} from '../../../src/rest-api';
 import {
     BuildDeFiClaimTransactionRequest,
     BuildDeFiDepositTransactionRequest,
@@ -23,6 +27,7 @@ import {
     BuildLpAddTransactionRequest,
     BuildLpRemoveTransactionRequest,
     CalculateLpAddPairedAmountsRequest,
+    GetClaimSignRequestsRequest,
 } from '../../../src/rest-api';
 import type {
     BuildDeFiClaimTransactionResponse,
@@ -33,6 +38,7 @@ import type {
     BuildLpAddTransactionResponse,
     BuildLpRemoveTransactionResponse,
     CalculateLpAddPairedAmountsResponse,
+    GetClaimSignRequestsResponse,
 } from '../../../src/rest-api/types';
 
 describe('DefiTransactionApi', () => {
@@ -144,6 +150,7 @@ describe('DefiTransactionApi', () => {
                 redemptionId: 'redemptionId_example',
                 stakeAccounts: ['null'],
                 tokenAddressList: ['null'],
+                signatures: [],
                 simulate: true,
             };
 
@@ -1365,6 +1372,139 @@ describe('DefiTransactionApi', () => {
             await expect(client.calculateLpAddPairedAmounts(params)).rejects.toThrow(
                 'ResponseError'
             );
+            spy.mockRestore();
+        });
+    });
+
+    describe('getClaimSignRequests()', () => {
+        it('should execute getClaimSignRequests() successfully with required parameters only', async () => {
+            const params: GetClaimSignRequestsRequest = {
+                address: 'address_example',
+                claimType: GetClaimSignRequestsClaimTypeEnum.REWARD_PROTOCOL,
+            };
+
+            mockResponse = JSONParse(
+                JSONStringify({
+                    code: 0,
+                    msg: 'success',
+                    data: {
+                        signRequests: [
+                            {
+                                signType: 'EIP191',
+                                payload: '<message to sign>',
+                                ticket: '<opaque ticket>',
+                            },
+                        ],
+                    },
+                    timestamp: 1748601600000,
+                    success: true,
+                })
+            );
+
+            const spy = jest.spyOn(client, 'getClaimSignRequests').mockReturnValue(
+                Promise.resolve({
+                    data: () => Promise.resolve(mockResponse),
+                    status: 200,
+                    headers: {},
+                    rateLimits: [],
+                } as RestApiResponse<GetClaimSignRequestsResponse>)
+            );
+            const response = await client.getClaimSignRequests(params);
+            expect(response).toBeDefined();
+            await expect(response.data()).resolves.toBe(mockResponse);
+            spy.mockRestore();
+        });
+
+        it('should execute getClaimSignRequests() successfully with optional parameters', async () => {
+            const params: GetClaimSignRequestsRequest = {
+                address: 'address_example',
+                claimType: GetClaimSignRequestsClaimTypeEnum.REWARD_PROTOCOL,
+                recvWindow: 5000,
+                nonce: 'unique-nonce-string',
+                binanceChainId: 'binanceChainId_example',
+                investmentId: 'investmentId_example',
+                defiProtocolId: 'defiProtocolId_example',
+                nftId: 'nftId_example',
+                redemptionId: 'redemptionId_example',
+                stakeAccounts: ['null'],
+                tokenAddressList: ['null'],
+            };
+
+            mockResponse = JSONParse(
+                JSONStringify({
+                    code: 0,
+                    msg: 'success',
+                    data: {
+                        signRequests: [
+                            {
+                                signType: 'EIP191',
+                                payload: '<message to sign>',
+                                ticket: '<opaque ticket>',
+                            },
+                        ],
+                    },
+                    timestamp: 1748601600000,
+                    success: true,
+                })
+            );
+
+            const spy = jest.spyOn(client, 'getClaimSignRequests').mockReturnValue(
+                Promise.resolve({
+                    data: () => Promise.resolve(mockResponse),
+                    status: 200,
+                    headers: {},
+                    rateLimits: [],
+                } as RestApiResponse<GetClaimSignRequestsResponse>)
+            );
+            const response = await client.getClaimSignRequests(params);
+            expect(response).toBeDefined();
+            await expect(response.data()).resolves.toBe(mockResponse);
+            spy.mockRestore();
+        });
+
+        it('should throw RequiredError when address is missing', async () => {
+            const _params: GetClaimSignRequestsRequest = {
+                address: 'address_example',
+                claimType: GetClaimSignRequestsClaimTypeEnum.REWARD_PROTOCOL,
+            };
+            const params = Object.assign({ ..._params });
+            delete params?.address;
+
+            await expect(client.getClaimSignRequests(params)).rejects.toThrow(
+                'Required parameter address was null or undefined when calling getClaimSignRequests.'
+            );
+        });
+
+        it('should throw RequiredError when claimType is missing', async () => {
+            const _params: GetClaimSignRequestsRequest = {
+                address: 'address_example',
+                claimType: GetClaimSignRequestsClaimTypeEnum.REWARD_PROTOCOL,
+            };
+            const params = Object.assign({ ..._params });
+            delete params?.claimType;
+
+            await expect(client.getClaimSignRequests(params)).rejects.toThrow(
+                'Required parameter claimType was null or undefined when calling getClaimSignRequests.'
+            );
+        });
+
+        it('should throw an error when server is returning an error', async () => {
+            const params: GetClaimSignRequestsRequest = {
+                address: 'address_example',
+                claimType: GetClaimSignRequestsClaimTypeEnum.REWARD_PROTOCOL,
+            };
+
+            const errorResponse = {
+                code: -1111,
+                msg: 'Server Error',
+            };
+
+            const mockError = new Error('ResponseError') as Error & {
+                response?: { status: number; data: unknown };
+            };
+            mockError.response = { status: 400, data: errorResponse };
+            const spy = jest.spyOn(client, 'getClaimSignRequests').mockRejectedValueOnce(mockError);
+            await expect(client.getClaimSignRequests(params)).rejects.toThrow('ResponseError');
             spy.mockRestore();
         });
     });
