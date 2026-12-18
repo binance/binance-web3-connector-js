@@ -16,6 +16,7 @@ import {
     ConnectorClientError,
     delay,
     ForbiddenError,
+    getTransportCode,
     NetworkError,
     normalizeScientificNumbers,
     NotFoundError,
@@ -290,9 +291,10 @@ export const httpRequestFunction = async function <T>(
                         throw new ConnectorClientError(errorMsg, errorCode);
                     }
                 } else {
+                    const transportCode = getTransportCode(axiosError);
                     if (retries > 0 && attempt >= retries)
-                        lastError = new Error(`Request failed after ${retries} retries`);
-                    else lastError = new NetworkError('Network error or request timeout.');
+                        lastError = new NetworkError(`Request failed after ${retries} retries`, transportCode);
+                    else lastError = new NetworkError('Network error or request timeout.', transportCode);
 
                     break;
                 }

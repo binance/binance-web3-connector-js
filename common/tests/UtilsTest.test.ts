@@ -5,6 +5,7 @@ import {
     ConfigurationRestAPI,
     clearWeb3KeyCache,
     getWeb3Signature,
+    NetworkError,
     httpRequestFunction,
     parseRateLimitHeaders,
     sendRequest,
@@ -491,6 +492,37 @@ describe('@binance-web3/common', () => {
                     restConfiguration
                 )
             ).rejects.toThrow('API-key format invalid');
+        });
+
+        it('keeps NetworkError and transportCode when retries are exhausted', async () => {
+            for (const retries of [0, 3]) {
+                let attempts = 0;
+                mockAxios.request.mockImplementation(async () => {
+                    attempts++;
+                    throw Object.assign(new Error('fixture'), {
+                        isAxiosError: true,
+                        code: 'ENOTFOUND',
+                    });
+                });
+
+                const error = await httpRequestFunction(
+                    { url: '/api/v1/test', options: { method: 'GET' } },
+                    new ConfigurationRestAPI({
+                        apiKey: 'test-api-key',
+                        apiSecret: 'test-api-secret',
+                        basePath: 'https://web3basepath.com',
+                        retries,
+                        backoff: 0,
+                    })
+                ).then(
+                    () => { throw new Error('expected rejection'); },
+                    (e) => e
+                );
+
+                expect(attempts).toBe(retries > 0 ? retries : 1);
+                expect(error).toBeInstanceOf(NetworkError);
+                expect(error.transportCode).toBe('ENOTFOUND');
+            }
         });
 
         it('parses Retry-After on a 429 and surfaces it as a TooManyRequestsError', async () => {
